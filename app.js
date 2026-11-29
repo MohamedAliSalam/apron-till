@@ -231,7 +231,32 @@ $('add-sel').addEventListener('click',function(){
 });
 $('back').addEventListener('click',function(){ sel=null; selTemp=null; selVar=null; openExtra=null; selExtras={}; warned=false; renderMenu(); renderSummary(); });
 [['disc',10],['disc50',50]].forEach(function(p){ $(p[0]).addEventListener('click',function(){ discountPct=discountPct===p[1]?0:p[1]; warned=false; renderSummary(); }); });
-function clearOrder(){ discountPct=0; cart=[]; sel=null; selTemp=null; selVar=null; openExtra=null; selExtras={}; warned=false; ['c-name','c-phone','c-note'].forEach(function(id){$(id).value='';}); renderMenu(); renderSummary(); }
+/* ---- returning customers: a notice only, the cashier decides what to do with it ---- */
+function phoneKey(p){ var d=str(p).replace(/\D/g,''); return d.length>=7?d.slice(-8):''; }   /* last 8 digits, so 78 877 293 and +96178877293 match */
+var lookedUp='', backTimer=null, popTimer=null;
+function hideBack(){ $('back-badge').hidden=true; $('backpop').hidden=true; clearTimeout(popTimer); }
+async function lookupCustomer(){
+  var key=phoneKey($('c-phone').value); if(key===lookedUp) return; lookedUp=key; hideBack();
+  if(!key) return;
+  var found=orders.concat(pastOrders||[]).filter(function(o){ return phoneKey(o.phone)===key; });
+  if(cloud.on){ try{ var snap=await shop().collection('orders').where('phoneKey','==',key).limit(300).get();
+    snap.docs.forEach(function(d){ found.push(Object.assign({},d.data(),{id:d.id})); }); }catch(e){} }
+  if(phoneKey($('c-phone').value)!==key) return;                       /* the number changed while we were looking */
+  var seen={}, list=found.filter(function(o){ if(seen[o.id]||!live(o)) return false; seen[o.id]=true; return true; });
+  if(!list.length) return;
+  list.sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  var named=list.filter(function(o){return o.name;})[0], name=named?str(named.name):'', d=new Date(Number(list[0].createdAt)||0);
+  var when=d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  var n=list.length, text=(name?name+' \u00b7 ':'')+n+(n===1?' earlier order':' earlier orders')+' \u00b7 last on '+when;
+  if(name&&!$('c-name').value.trim()) $('c-name').value=name;
+  $('back-badge').textContent='Returning customer \u00b7 '+n+(n===1?' earlier order':' earlier orders'); $('back-badge').hidden=false;
+  $('backpop-text').textContent=text; $('backpop').hidden=false;
+  clearTimeout(popTimer); popTimer=setTimeout(function(){ $('backpop').hidden=true; },8000);
+}
+$('c-phone').addEventListener('input',function(){ clearTimeout(backTimer); backTimer=setTimeout(lookupCustomer,600); });
+$('c-phone').addEventListener('change',lookupCustomer);
+$('backpop-ok').addEventListener('click',function(){ $('backpop').hidden=true; });
+function clearOrder(){ lookedUp=''; clearTimeout(backTimer); hideBack(); discountPct=0; cart=[]; sel=null; selTemp=null; selVar=null; openExtra=null; selExtras={}; warned=false; ['c-name','c-phone','c-note'].forEach(function(id){$(id).value='';}); renderMenu(); renderSummary(); }
 $('clear-cart').addEventListener('click',function(){ $('flash').hidden=true; clearOrder(); });
 function flash(msg,err){ var f=$('flash'); f.textContent=msg; f.className='flash'+(err?' err':''); f.hidden=false; }
 $('pay-open').addEventListener('click',function(){
@@ -250,7 +275,7 @@ $('place').addEventListener('click',function(){
   var order={id:newId(),n:n,day:today,createdAt:Date.now(),status:'new',
     items:lines.map(function(l){return {name:l.name,price:l.price,qty:l.qty,base:l.base,extras:l.extras,temp:l.temp,variant:l.variant};}),
     subtotal:subtotal/100,discount:off/100,discountPct:off?discountPct:0,total:total/100,method:'mymonty',rate:cfg.rate,
-    name:$('c-name').value.trim(),phone:$('c-phone').value.trim(),note:$('c-note').value.trim()};
+    name:$('c-name').value.trim(),phone:$('c-phone').value.trim(),phoneKey:phoneKey($('c-phone').value),note:$('c-note').value.trim()};
   if(!addOrder(order)){ $('paydlg').close(); flash('The order was not saved.',true); return; }
   $('paydlg').close(); clearOrder(); renderAll();
   flash('Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.');

@@ -273,6 +273,12 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
 .link.cancel{color:var(--bad);align-self:center}
 .struck{text-decoration:line-through}
 .rowacts{display:flex;gap:10px;flex:none}
+.backbadge{margin:-2px 0 0;font-size:.9rem;font-weight:600;color:var(--on-orange);background:var(--orange);border-radius:8px;padding:5px 10px}
+.backpop{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:18px;align-items:center;
+  background:var(--orange);color:var(--on-orange);border-radius:14px;padding:16px 20px;box-shadow:0 12px 40px rgba(0,0,0,.45);max-width:min(92vw,560px)}
+.backpop b{display:block;font-family:var(--display);font-size:1.7rem;text-transform:uppercase;letter-spacing:.03em;line-height:1}
+.backpop span{display:block;margin-top:4px}
+.backpop .btn{background:var(--on-orange);color:var(--orange);border-color:var(--on-orange);padding:10px 20px}
 .catgroup{display:flex;flex-direction:column;gap:8px}
 #menu{display:flex;flex-direction:column;gap:18px}
 .lines2{list-style:none;margin:0;padding:0;font-family:var(--display);font-weight:700;text-transform:uppercase;font-size:1.5rem;letter-spacing:.03em;line-height:1.15}
@@ -345,6 +351,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
         <input id="c-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone" aria-label="Customer phone number">
         <input id="c-note" autocomplete="off" placeholder="Note" aria-label="Note for the barista">
       </div>
+      <p class="backbadge" id="back-badge" hidden></p>
       <button class="big paybtn" type="button" id="pay-open" disabled><span>Take payment</span><b id="pay-amt">$0</b></button>
     </div>
   </section>
@@ -440,6 +447,12 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
   </section>
 </main>
 
+<!-- pops up when the phone number typed belongs to someone who has ordered before -->
+<div class="backpop" id="backpop" role="status" hidden>
+  <div><b>Returning customer</b><span id="backpop-text"></span></div>
+  <button class="btn" type="button" id="backpop-ok">OK</button>
+</div>
+
 <!-- payment: a large QR for the customer to scan, shown when the cashier taps Take payment -->
 <dialog id="paydlg" aria-labelledby="pay-title">
   <div class="paybox">
@@ -455,7 +468,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
 </dialog>
 
 <script src="xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=31"></script>
-<script src="app.js?v=31"></script>
+<script src="firebase-config.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
