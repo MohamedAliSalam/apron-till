@@ -20,7 +20,7 @@ function cleanMenu(m){
   var push=function(x,cat){
     if(!x||!x.id||!str(x.name).trim()) return;
     var c=str(x.cat).trim()||cat||'', id=str(x.id), name=str(x.name).trim();
-    if(/^(extras?|add-?ons?)$/i.test(c)){ out.push({id:id,name:name,price:Math.max(0,cents(x.price))/100,cat:'Extras',milkOnly:!!x.milkOnly,
+    if(/^(extras?|add-?ons?)$/i.test(c)){ out.push({id:id,name:name,price:Math.max(0,cents(x.price))/100,cat:'Extras',milkOnly:!!x.milkOnly,pct:Math.max(-100,Math.min(0,Number(x.pct)||0)),
       /* each choice may add its own price: a name, or {name, add} */
       options:(Array.isArray(x.options)?x.options:[]).map(function(o){ return typeof o==='string'?{name:o.trim(),add:0}:{name:str(o&&o.name).trim(),add:Math.max(0,cents(o&&o.add))/100}; }).filter(function(o){return o.name;})}); return; }
     var hot=priceOrNull(x.hot), iced=priceOrNull(x.iced);
@@ -39,14 +39,14 @@ var cloud={ready:false,on:false,user:null,db:null,unsub:[],pending:false}, pastO
 function localOrders(){ var o=readJSON(K_ORD); return (Array.isArray(o)?o:[]).filter(function(x){return x&&x.id;}); }
 /* shown on a device that has no saved menu yet and is not signed in to sync */
 var DEFAULT_MENU={items:[
-  {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:2.5,iced:3},{id:'flat-white',name:'Flat White',hot:3,milk:true},
-  {id:'latte',name:'Latte',hot:4,iced:4,milk:true},{id:'spanish-latte',name:'Spanish Latte',hot:5,iced:5,milk:true},
-  {id:'mocha',name:'Mocha',hot:5,iced:5,milk:true},{id:'white-mocha',name:'White Mocha',hot:5,iced:5,milk:true},
-  {id:'hot-chocolate',name:'Hot Chocolate',hot:4,milk:true},
-  {id:'matcha',name:'Matcha',hot:5,iced:5,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1}]},
+  {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:3.5,iced:4},{id:'cortado',name:'Cortado',hot:4,milk:true},
+  {id:'flat-white',name:'Flat White',hot:4,milk:true},{id:'latte',name:'Latte',hot:5,iced:5,milk:true},{id:'cappuccino',name:'Cappuccino',hot:5,milk:true},
+  {id:'spanish-latte',name:'Spanish Latte',hot:6,iced:6,milk:true},{id:'mocha',name:'Mocha',hot:6,iced:6,milk:true},{id:'white-mocha',name:'White Mocha',hot:6,iced:6,milk:true},
+  {id:'hot-chocolate',name:'Hot Chocolate',hot:5,milk:true},
+  {id:'matcha',name:'Matcha',hot:6,iced:6,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1},{name:'Brown Sugar',add:1}]},
   {id:'syrup',name:'Syrup',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Sugar-free Vanilla','Sugar-free Caramel']},
   {id:'milk',name:'Milk',price:0,cat:'Extras',milkOnly:true,options:[{name:'Oat',add:1},{name:'Lactose free',add:0},{name:'Skimmed',add:0},{name:'Almond',add:1}]},
-  {id:'espresso-shot',name:'Espresso Shot',price:1,cat:'Extras'},{id:'we-make-it',name:'We make it',price:1,cat:'Extras'}],rate:89000};
+  {id:'espresso-shot',name:'Espresso Shot',price:1,cat:'Extras'},{id:'make-it-yourself',name:'Make it yourself',price:0,pct:-15,cat:'Extras'}],rate:89000};
 function loadAll(){ if(cloud.on) return; cfg=cleanMenu(readJSON(K_CFG)||DEFAULT_MENU); orders=localOrders(); }
 function saveOrders(){ var ok=writeJSON(K_ORD,orders); if(!ok) warn('This device could not save the order. Its storage may be full or blocked. Export your orders, then free up space.'); return ok; }
 function warn(msg){ var s=$('status'); s.textContent=msg; s.hidden=!msg; }
@@ -100,14 +100,20 @@ function variantOf(it,name){ return name?(it.variants||[]).filter(function(v){re
 function drinkName(it,temp,variant){ return (temps(it).length>1?(temp==='iced'?'Iced ':'Hot '):'')+(variant?variant.name+' ':'')+it.name; }
 function extraName(e,opt){ return e.name+(opt?': '+opt:''); }
 /* what a chosen option adds on top of the add-on's own price, such as +1 for oat milk */
+/* price in cents of one drink: its base, its add-ons, then any percentage add-on such as "Make it yourself -15%" */
+function priceOf(baseC,picks){
+  var fixed=baseC+picks.reduce(function(a,e){return a+cents(e.x.price)+cents(optAdd(e.x,e.opt));},0);
+  var pct=Math.max(-100,picks.reduce(function(a,e){return a+(e.x.pct||0);},0));
+  return {fixed:fixed,unit:Math.round(fixed*(100+pct)/100)};
+}
 function optAdd(e,opt){ var o=opt?(e.options||[]).filter(function(x){return x.name===opt;})[0]:null; return o?o.add:0; }
 function lineKey(id,temp,variant,extras){ return id+'|'+temp+'|'+(variant||'')+'|'+extras.map(function(e){return e.id+':'+(e.opt||'');}).sort().join(','); }
 function cartLines(){
   return cart.map(function(c){ var it=item(c.id); if(!it||isExtra(it)||it[c.temp]==null) return null;
     var v=variantOf(it,c.variant); if(c.variant&&!v) return null;
-    var ex=(c.extras||[]).map(function(e){ var x=item(e.id); return isExtra(x)?{name:extraName(x,e.opt),price:(cents(x.price)+cents(optAdd(x,e.opt)))/100}:null; }).filter(Boolean);
-    var base=cents(it[c.temp])+(v?cents(v.add):0);
-    var unit=base+ex.reduce(function(a,e){return a+cents(e.price);},0);
+    var picks=(c.extras||[]).map(function(e){ var x=item(e.id); return isExtra(x)?{x:x,opt:e.opt}:null; }).filter(Boolean);
+    var base=cents(it[c.temp])+(v?cents(v.add):0), p=priceOf(base,picks), unit=p.unit;
+    var ex=picks.map(function(e){ return {name:extraName(e.x,e.opt),price:e.x.pct?Math.round(p.fixed*e.x.pct/100)/100:(cents(e.x.price)+cents(optAdd(e.x,e.opt)))/100}; });
     return {key:c.key,id:it.id,temp:c.temp,variant:c.variant||'',name:drinkName(it,c.temp,v),base:base/100,extras:ex,price:unit/100,qty:c.qty};
   }).filter(Boolean);
 }
@@ -152,6 +158,7 @@ function renderMenu(){
   /* kinds of this drink, such as Regular / Dirty / Strawberry for Matcha */
   var kinds=chosen?chosen.variants:[], kbox=$('kinds'); kbox.textContent='';
   kbox.hidden=!kinds.length; $('kinds-label').hidden=!kinds.length;
+  kbox.style.gridTemplateColumns='repeat('+Math.max(4,Math.min(6,kinds.length+1))+',1fr)';   /* keep the kinds on one row */
   if(kinds.length) [{name:'',add:0}].concat(kinds).forEach(function(v){
     var b=el('button','choice tile'); b.type='button'; b.setAttribute('aria-pressed',String((selVar||'')===v.name));
     b.appendChild(el('b',null,v.name||'Regular')); b.appendChild(el('span',null,v.add?'+'+money(cents(v.add)):' '));
@@ -160,11 +167,12 @@ function renderMenu(){
   });
   var xbox=$('extras'); xbox.textContent='';
   var exs=cfg.items.filter(function(x){ return isExtra(x)&&(!x.milkOnly||(chosen&&chosen.milk)); });
+  xbox.style.gridTemplateColumns='repeat('+Math.max(4,Math.min(6,exs.length))+',1fr)';
   if(!exs.length) xbox.appendChild(el('p','empty','No add-ons.'));
   exs.forEach(function(it){
     var on=selExtras[it.id], b=el('button','choice tile'); b.type='button'; b.disabled=!chosen; b.setAttribute('aria-pressed',String(!!on));
     if(it.options.length) b.setAttribute('aria-expanded',String(openExtra===it.id));
-    var picked1=it.options.length&&on&&on!==true?on:'', costC=cents(it.price)+(picked1?cents(optAdd(it,picked1)):0), cost=costC?'+'+money(costC):'';
+    var picked1=it.options.length&&on&&on!==true?on:'', costC=cents(it.price)+(picked1?cents(optAdd(it,picked1)):0), cost=it.pct?'−'+Math.abs(it.pct)+'%':costC?'+'+money(costC):'';
     b.appendChild(el('b',null,it.name+(it.options.length?' ▾':'')));
     b.appendChild(el('span',null,picked1?picked1+(cost?'  ·  '+cost:''):cost||(it.options.length?'Normal':'Free')));
     b.addEventListener('click',tap(function(){
@@ -186,7 +194,7 @@ function renderMenu(){
   }
   var picked=chosen?pickedExtras():[], v=chosen?variantOf(chosen,selVar):null;
   var ready=!!chosen&&!!selTemp;
-  var selTotal=ready?cents(chosen[selTemp])+(v?cents(v.add):0)+picked.reduce(function(a,e){return a+cents(e.item.price)+cents(optAdd(e.item,e.opt));},0):0;
+  var selTotal=ready?priceOf(cents(chosen[selTemp])+(v?cents(v.add):0),picked.map(function(e){return {x:e.item,opt:e.opt};})).unit:0;
   $('sel-name').textContent=!chosen?'Nothing selected':(selTemp?drinkName(chosen,selTemp,v):(v?v.name+' ':'')+chosen.name)+(picked.length?' + '+picked.map(function(e){return extraName(e.item,e.opt);}).join(' + '):'');
   $('sel-price').textContent=!chosen?'':!selTemp?'Choose hot or iced':money(selTotal);
   $('add-sel').disabled=!ready;
@@ -365,13 +373,13 @@ $('e-rate').addEventListener('input',function(){ dirty=true; });
 $('save-menu').addEventListener('click',function(){
   var named=edit.items.filter(function(x){return str(x.name).trim();});
   var items=named.filter(function(x){return !isExtra(x);}).map(function(x){ return {id:x.id,name:str(x.name).trim(),hot:priceOrNull(x.hot),iced:priceOrNull(x.iced),milk:!!x.milk,variants:parseKinds(x.kindsText)}; })
-    .concat(named.filter(isExtra).map(function(x){ return {id:x.id,name:str(x.name).trim(),price:Math.max(0,cents(x.price))/100,cat:'Extras',milkOnly:!!x.milkOnly,options:parseKinds(x.choicesText)}; }));
+    .concat(named.filter(isExtra).map(function(x){ return {id:x.id,name:str(x.name).trim(),price:/%/.test(str(x.price))?0:Math.max(0,cents(x.price))/100,pct:/%/.test(str(x.price))?Math.max(-100,Math.min(0,-Math.abs(parseFloat(str(x.price).replace(',','.'))||0))):0,cat:'Extras',milkOnly:!!x.milkOnly,options:parseKinds(x.choicesText)}; }));
   var rate=parseInt(String($('e-rate').value).replace(/[^\d]/g,''),10)||cfg.rate;
   var body={items:items,rate:rate};
   if(writeJSON(K_CFG,body)){ if(cloud.on) shop().collection('config').doc('menu').set(body).catch(syncErr); cfg=cleanMenu(body); dirty=false; loadEditor(); renderAll(); $('save-msg').textContent='Saved. The cashier tab is updated.'; }
   else $('save-msg').textContent='Not saved. This device’s storage is full or blocked.';
 });
-function loadEditor(){ edit={items:cfg.items.map(function(t){ return isExtra(t)?{id:t.id,name:t.name,price:t.price,cat:'Extras',milkOnly:!!t.milkOnly,choicesText:listText(t.options,true)}:{id:t.id,name:t.name,hot:t.hot,iced:t.iced,milk:!!t.milk,kindsText:listText(t.variants,true)}; })}; $('e-rate').value=cfg.rate; renderEditor(); }
+function loadEditor(){ edit={items:cfg.items.map(function(t){ return isExtra(t)?{id:t.id,name:t.name,price:t.pct?t.pct+'%':t.price,cat:'Extras',milkOnly:!!t.milkOnly,choicesText:listText(t.options,true)}:{id:t.id,name:t.name,hot:t.hot,iced:t.iced,milk:!!t.milk,kindsText:listText(t.variants,true)}; })}; $('e-rate').value=cfg.rate; renderEditor(); }
 
 /* ---------- export, backup, reset ---------- */
 /* On a phone or tablet that can share files, open the share sheet (Save to Files, WhatsApp, email).
