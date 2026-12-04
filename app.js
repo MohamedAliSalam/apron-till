@@ -39,14 +39,14 @@ var cloud={ready:false,on:false,user:null,db:null,unsub:[],pending:false}, pastO
 function localOrders(){ var o=readJSON(K_ORD); return (Array.isArray(o)?o:[]).filter(function(x){return x&&x.id;}); }
 /* shown on a device that has no saved menu yet and is not signed in to sync */
 var DEFAULT_MENU={items:[
-  {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:3.5,iced:4},{id:'cortado',name:'Cortado',hot:4,milk:true},
-  {id:'flat-white',name:'Flat White',hot:4,milk:true},{id:'latte',name:'Latte',hot:5,iced:5,milk:true},{id:'cappuccino',name:'Cappuccino',hot:5,milk:true},
-  {id:'spanish-latte',name:'Spanish Latte',hot:6,iced:6,milk:true},{id:'mocha',name:'Mocha',hot:6,iced:6,milk:true},{id:'white-mocha',name:'White Mocha',hot:6,iced:6,milk:true},
-  {id:'hot-chocolate',name:'Hot Chocolate',hot:5,milk:true},
+  {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:3,iced:3},{id:'cortado',name:'Cortado',hot:4,milk:true},
+  {id:'flat-white',name:'Flat White',hot:4,milk:true},{id:'cappuccino',name:'Cappuccino',hot:4,milk:true},{id:'latte',name:'Latte',hot:5,iced:5,milk:true},
+  {id:'spanish-latte',name:'Spanish Latte',hot:5,iced:5,milk:true},{id:'mocha',name:'Mocha',hot:5,iced:5,milk:true},{id:'white-mocha',name:'White Mocha',hot:5,iced:5,milk:true},
+  {id:'caramel-macchiato',name:'Caramel Macchiato',hot:6,iced:6,milk:true},{id:'hot-chocolate',name:'Hot Chocolate',hot:5,milk:true},
   {id:'matcha',name:'Matcha',hot:6,iced:6,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1},{name:'Brown Sugar',add:1}]},
   {id:'syrup',name:'Syrup',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Sugar-free Vanilla','Sugar-free Caramel']},
   {id:'milk',name:'Milk',price:0,cat:'Extras',milkOnly:true,options:[{name:'Oat',add:1},{name:'Lactose free',add:0},{name:'Skimmed',add:0},{name:'Almond',add:1}]},
-  {id:'espresso-shot',name:'Espresso Shot',price:1,cat:'Extras'},{id:'make-it-yourself',name:'Make it yourself',price:0,pct:-15,cat:'Extras'}],rate:89000};
+  {id:'extra-shot',name:'Extra Shot',price:1,cat:'Extras'}],rate:89000};
 function loadAll(){ if(cloud.on) return; cfg=cleanMenu(readJSON(K_CFG)||DEFAULT_MENU); orders=localOrders(); }
 function saveOrders(){ var ok=writeJSON(K_ORD,orders); if(!ok) warn('This device could not save the order. Its storage may be full or blocked. Export your orders, then free up space.'); return ok; }
 function warn(msg){ var s=$('status'); s.textContent=msg; s.hidden=!msg; }
@@ -114,10 +114,10 @@ function cartLines(){
     var picks=(c.extras||[]).map(function(e){ var x=item(e.id); return isExtra(x)?{x:x,opt:e.opt}:null; }).filter(Boolean);
     var base=cents(it[c.temp])+(v?cents(v.add):0), p=priceOf(base,picks), unit=p.unit;
     var ex=picks.map(function(e){ return {name:extraName(e.x,e.opt),price:e.x.pct?Math.round(p.fixed*e.x.pct/100)/100:(cents(e.x.price)+cents(optAdd(e.x,e.opt)))/100}; });
-    return {key:c.key,id:it.id,temp:c.temp,variant:c.variant||'',name:drinkName(it,c.temp,v),base:base/100,extras:ex,price:unit/100,qty:c.qty};
+    return {key:c.key,id:it.id,temp:c.temp,variant:c.variant||'',name:drinkName(it,c.temp,v),drink:(v?v.name+' ':'')+it.name,base:base/100,extras:ex,price:unit/100,qty:c.qty};
   }).filter(Boolean);
 }
-var discountPct=0;   /* 0, 10 or 50: set by the cashier's discount buttons, back to 0 after every order */
+var discountPct=0;   /* 0, or 100 when the cashier marks the order Free; back to 0 after every order */
 function orderSubtotal(){ return cartLines().reduce(function(s,l){ return s+cents(l.price)*l.qty; },0); }
 function orderDiscount(){ return discountPct?Math.round(orderSubtotal()*discountPct/100):0; }
 function orderTotal(){ return orderSubtotal()-orderDiscount(); }
@@ -215,7 +215,8 @@ function renderSummary(){
     li.appendChild(nm); li.appendChild(q); li.appendChild(el('span',null,money(cents(l.price)*l.qty))); ul.appendChild(li);
   });
   var total=orderTotal(), off=orderDiscount();
-  [['disc',10],['disc50',50]].forEach(function(p){ $(p[0]).disabled=!lines.length; $(p[0]).setAttribute('aria-pressed',String(discountPct===p[1])); });
+  $('disc').disabled=!lines.length; $('disc').setAttribute('aria-pressed',String(discountPct===100));
+  $('pay-open').firstElementChild.textContent=lines.length&&discountPct===100?'Send free order':'Take payment';
   $('disc-amt').textContent=off?'−'+money(off):'';
   $('total').textContent=money(total); $('pay-total').textContent=money(total); $('pay-amt').textContent=money(total);
   $('pay-ll').textContent=total?'= '+llFmt(total/100*cfg.rate):'';
@@ -230,7 +231,7 @@ $('add-sel').addEventListener('click',function(){
   bump(lineKey(line.id,line.temp,line.variant,ex),1,line);
 });
 $('back').addEventListener('click',function(){ sel=null; selTemp=null; selVar=null; openExtra=null; selExtras={}; warned=false; renderMenu(); renderSummary(); });
-[['disc',10],['disc50',50]].forEach(function(p){ $(p[0]).addEventListener('click',function(){ discountPct=discountPct===p[1]?0:p[1]; warned=false; renderSummary(); }); });
+$('disc').addEventListener('click',function(){ discountPct=discountPct===100?0:100; warned=false; renderSummary(); });
 /* ---- returning customers: a notice only, the cashier decides what to do with it ---- */
 function phoneKey(p){ var d=str(p).replace(/\D/g,''); return d.length>=7?d.slice(-8):''; }   /* last 8 digits, so 78 877 293 and +96178877293 match */
 var lookedUp='', backTimer=null, popTimer=null;
@@ -263,7 +264,9 @@ $('pay-open').addEventListener('click',function(){
   if(!cartLines().length) return;
   var waiting=sel?item(sel):null;
   if(waiting&&!warned){ warned=true; flash(waiting.name+' is open but not added. Tap "Add to order" to include it, or tap "Take payment" again to go on without it.',true); return; }
-  $('flash').hidden=true; $('paydlg').showModal();
+  $('flash').hidden=true;
+  if(orderTotal()===0){ $('place').click(); return; }      /* a free order has nothing to pay, so skip the QR */
+  $('paydlg').showModal();
 });
 $('pay-back').addEventListener('click',function(){ $('paydlg').close(); });
 $('place').addEventListener('click',function(){
@@ -273,12 +276,12 @@ $('place').addEventListener('click',function(){
   var today=dayKey(Date.now());
   var n=orders.filter(function(o){return o.day===today;}).reduce(function(m,o){return Math.max(m,Number(o.n)||0);},0)+1;
   var order={id:newId(),n:n,day:today,createdAt:Date.now(),status:'new',
-    items:lines.map(function(l){return {name:l.name,price:l.price,qty:l.qty,base:l.base,extras:l.extras,temp:l.temp,variant:l.variant};}),
-    subtotal:subtotal/100,discount:off/100,discountPct:off?discountPct:0,total:total/100,method:'mymonty',rate:cfg.rate,
+    items:lines.map(function(l){return {name:l.name,drink:l.drink,price:l.price,qty:l.qty,base:l.base,extras:l.extras,temp:l.temp,variant:l.variant};}),
+    subtotal:subtotal/100,discount:off/100,discountPct:off?discountPct:0,free:total===0,total:total/100,method:total===0?'free':'mymonty',rate:cfg.rate,
     name:$('c-name').value.trim(),phone:$('c-phone').value.trim(),phoneKey:phoneKey($('c-phone').value),note:$('c-note').value.trim()};
   if(!addOrder(order)){ $('paydlg').close(); flash('The order was not saved.',true); return; }
   $('paydlg').close(); clearOrder(); renderAll();
-  flash('Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.');
+  flash(total===0?'Free order #'+n+' sent to the Orders screen.':'Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.');
 });
 var payQr=$('pay-qr');
 payQr.addEventListener('load',function(){ payQr.hidden=false; });
@@ -291,7 +294,7 @@ window.addEventListener('resize',fitScreen); fitScreen();
 /* what an order contains, old one-ticket orders included */
 function orderLines(o){
   if(Array.isArray(o.items)&&o.items.length) return o.items.map(function(l){ var ex=(Array.isArray(l&&l.extras)?l.extras:[]).map(function(e){return {name:str(e&&e.name),price:Number(e&&e.price)||0};});
-    return {name:str(l&&l.name),qty:Number(l&&l.qty)||1,price:Number(l&&l.price)||0,base:l&&l.base!=null?Number(l.base)||0:Number(l&&l.price)||0,extras:ex}; });
+    return {name:str(l&&l.name),drink:str(l&&l.drink)||str(l&&l.name).replace(/^(Hot|Iced) /,''),qty:Number(l&&l.qty)||1,price:Number(l&&l.price)||0,base:l&&l.base!=null?Number(l.base)||0:Number(l&&l.price)||0,extras:ex}; });
   var out=[]; if(o.ticket&&o.ticket.name) out.push({name:str(o.ticket.name),qty:1,price:Number(o.ticket.price)||0});
   (Array.isArray(o.addons)?o.addons:[]).forEach(function(a){ out.push({name:str(a&&a.name),qty:1,price:Number(a&&a.price)||0}); });
   return out;
@@ -353,8 +356,17 @@ function renderToday(){
   var today=dayKey(Date.now()), list=orders.filter(function(o){return o.day===today&&live(o);});
   $('t-orders').textContent=list.length; $('t-sales').textContent=money(list.reduce(function(s,o){return s+cents(o.total);},0));
   $('t-wait').textContent=orders.filter(function(o){return o.status==='new';}).length;
-  var drinks=list.reduce(function(s,o){ return s+orderLines(o).reduce(function(a,l){return a+l.qty;},0); },0);
-  $('t-split').textContent=drinks+(drinks===1?' item sold today':' items sold today');
+  /* how many of each drink went out today, and how many of those were given free */
+  var tally={}, names=[], drinks=0, freeDrinks=0;
+  list.forEach(function(o){ var isFree=!!o.free||Number(o.discountPct)===100;
+    orderLines(o).forEach(function(l){ var k=l.drink||l.name; if(!tally[k]){ tally[k]={name:k,sold:0,free:0}; names.push(tally[k]); }
+      tally[k].sold+=l.qty; drinks+=l.qty; if(isFree){ tally[k].free+=l.qty; freeDrinks+=l.qty; } }); });
+  $('t-free').textContent=freeDrinks;
+  $('t-split').textContent=drinks+(drinks===1?' drink today':' drinks today')+'  \u00b7  '+(drinks-freeDrinks)+' paid  \u00b7  '+freeDrinks+' free';
+  var ib=$('t-items'); ib.textContent='';
+  if(!names.length){ var tr0=el('tr'), td0=el('td',null,'No drinks yet today.'); td0.colSpan=3; tr0.appendChild(td0); ib.appendChild(tr0); }
+  names.sort(function(a,b){ return b.sold-a.sold||a.name.localeCompare(b.name); }).forEach(function(r){
+    var tr=el('tr'); tr.appendChild(el('td',null,r.name)); tr.appendChild(el('td','num',r.sold)); tr.appendChild(el('td','num',r.free||'')); ib.appendChild(tr); });
   var rows=customers(histList().filter(live).sort(function(a,b){return b.createdAt-a.createdAt;}));
   var tb=$('cust'); tb.textContent='';
   if(!rows.length){ var tr=el('tr'), td=el('td',null,'Customers who give a name or number appear here.'); td.colSpan=3; tr.appendChild(td); tb.appendChild(tr); }
@@ -431,11 +443,12 @@ $('export').addEventListener('click',async function(){
   var list=histList().slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});
   var sold={}, soldRows=[];
   var rows=list.map(function(o){ var d=new Date(Number(o.createdAt)||0), lines=orderLines(o);
-    var count=function(name,qty,price){ if(!sold[name]){ sold[name]={'Item':name,'Sold':0,'Sales ($)':0}; soldRows.push(sold[name]); } sold[name]['Sold']+=qty; sold[name]['Sales ($)']=Math.round((sold[name]['Sales ($)']+qty*price)*100)/100; };
+    var isFree=!!o.free||Number(o.discountPct)===100;
+    var count=function(name,qty,price){ if(!sold[name]){ sold[name]={'Item':name,'Sold':0,'Of which free':0,'Sales ($)':0}; soldRows.push(sold[name]); } sold[name]['Sold']+=qty; if(isFree){ sold[name]['Of which free']+=qty; price=0; } sold[name]['Sales ($)']=Math.round((sold[name]['Sales ($)']+qty*price)*100)/100; };
     if(live(o)) lines.forEach(function(l){ var ex=l.extras||[]; count(l.name,l.qty,ex.length&&l.base!=null?l.base:l.price); ex.forEach(function(e){ count(e.name,l.qty,e.price); }); });
     return { 'Order':Number(o.n)||'', 'Date':dayKey(d.getTime()), 'Time':('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),
       'Items':lines.map(function(l){return l.qty+'x '+lineText(l);}).join(', '), 'Item count':lines.reduce(function(a,l){return a+l.qty;},0),
-      'Subtotal ($)':o.subtotal!=null?Number(o.subtotal)||0:Number(o.total)||0, 'Discount ($)':Number(o.discount)||0, 'Discount %':Number(o.discountPct)||0, 'Total ($)':Number(o.total)||0, 'Paid by':str(o.method), 'Name':str(o.name), 'Phone':str(o.phone), 'Note':str(o.note), 'Status':o.status==='done'?'Done':o.status==='cancelled'?'Cancelled':'Waiting' }; });
+      'Subtotal ($)':o.subtotal!=null?Number(o.subtotal)||0:Number(o.total)||0, 'Discount ($)':Number(o.discount)||0, 'Free':(o.free||Number(o.discountPct)===100)?'Yes':'', 'Total ($)':Number(o.total)||0, 'Paid by':str(o.method), 'Name':str(o.name), 'Phone':str(o.phone), 'Note':str(o.note), 'Status':o.status==='done'?'Done':o.status==='cancelled'?'Cancelled':'Waiting' }; });
   soldRows.sort(function(a,b){return b['Sold']-a['Sold'];});
   var cust=customers(list.filter(live)).map(function(r){return {'Name':r.name,'Phone':r.phone,'Orders':r.count,'Spent ($)':r.spent/100};});
   var wb=XLSX.utils.book_new();

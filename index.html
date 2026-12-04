@@ -133,7 +133,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 
 /* admin */
 .admin{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .tile{background:var(--bg);border-radius:10px;padding:12px}
 .tile b{display:block;font-family:var(--display);font-size:2.2rem;line-height:1;font-variant-numeric:tabular-nums}
 .tile span{color:var(--muted);font-size:.85rem}
@@ -342,7 +342,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
         <ul class="cart" id="cart"><li class="none">Nothing added yet.</li></ul>
       </div>
       <div class="sumrow">
-        <button class="btn" type="button" id="disc" aria-pressed="false" disabled>10% off</button><button class="btn" type="button" id="disc50" aria-pressed="false" disabled>50% off</button><span id="disc-amt"></span>
+        <button class="btn" type="button" id="disc" aria-pressed="false" disabled>Free</button><span id="disc-amt"></span>
         <div class="totalbox"><span class="label">Total</span><b id="total">$0</b></div>
       </div>
       <p class="hint ll" id="total-ll"></p>
@@ -384,9 +384,11 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
       <div class="tiles">
         <div class="tile"><b id="t-orders">0</b><span>orders</span></div>
         <div class="tile"><b id="t-sales">$0</b><span>sales</span></div>
+        <div class="tile"><b id="t-free">0</b><span>free drinks</span></div>
         <div class="tile"><b id="t-wait">0</b><span>waiting now</span></div>
       </div>
       <p class="label" id="t-split"></p>
+      <div class="tablewrap"><table><thead><tr><th>Drink</th><th class="num">Today</th><th class="num">Of which free</th></tr></thead><tbody id="t-items"><tr><td colspan="3">No drinks yet today.</td></tr></tbody></table></div>
     </div>
     <div class="panel span2">
       <h2>Drinks</h2>
@@ -468,7 +470,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
 </dialog>
 
 <script src="xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="firebase-config.js?v=33"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>
