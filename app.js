@@ -277,15 +277,16 @@ $('place').addEventListener('click',function(){
   var n=orders.filter(function(o){return o.day===today;}).reduce(function(m,o){return Math.max(m,Number(o.n)||0);},0)+1;
   var order={id:newId(),n:n,day:today,createdAt:Date.now(),status:'new',
     items:lines.map(function(l){return {name:l.name,drink:l.drink,price:l.price,qty:l.qty,base:l.base,extras:l.extras,temp:l.temp,variant:l.variant};}),
-    subtotal:subtotal/100,discount:off/100,discountPct:off?discountPct:0,free:total===0,total:total/100,method:total===0?'free':'mymonty',rate:cfg.rate,
+    subtotal:subtotal/100,discount:off/100,discountPct:off?discountPct:0,free:total===0,total:total/100,method:total===0?(rewardOrder?'reward':'free'):'mymonty',rate:cfg.rate,
     name:$('c-name').value.trim(),phone:$('c-phone').value.trim(),phoneKey:phoneKey($('c-phone').value),note:$('c-note').value.trim()};
+  rewardOrder=false;
   if(!addOrder(order)){ $('paydlg').close(); flash('The order was not saved.',true); return; }
   $('paydlg').close(); clearOrder(); renderAll();
   var sent=total===0?'Free order #'+n+' sent to the Orders screen.':'Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.';
   flash(sent);
   /* a paid order earns one stamp per drink; a free order earns none */
   var drinks=lines.reduce(function(s,l){return s+l.qty;},0);
-  if(total>0&&stampCfg()) showStamp({punches:Math.min(20,drinks),orderRef:order.id},'Customer scans for '+drinks+(drinks===1?' stamp':' stamps'),'Stamps added ✓',true)
+  if(total>0&&stampCfg()) showStamp({punches:Math.min(20,drinks),orderRef:order.id},'Customer scans for '+drinks+(drinks===1?' stamp':' stamps'),'Stamps added ✓',true,'Skip')
     .catch(function(){ flash(sent+' The stamp code could not be loaded, so no stamps were offered.',true); });
 });
 var payQr=$('pay-qr');
@@ -687,29 +688,39 @@ function stampCall(c,path,body){
   return stampFetch(c,path,body).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'refused'); return j; }); });
 }
 function closeStamp(){ clearInterval(stampTimer); stampTimer=null; stampRun++; if($('stampdlg').open) $('stampdlg').close(); }
-function showStamp(body,title,doneText,autoClose){
+/* The button reads waitLabel (Skip or Cancel) until the code is scanned, then Done. onUsed runs once
+   when the customer has scanned, even if the cashier closed the code at that same moment. */
+var stampLate=null, rewardOrder=false;
+function showStamp(body,title,doneText,autoClose,waitLabel,onUsed){
   var c=stampCfg(); if(!c) return Promise.reject(new Error('off'));
   return stampCall(c,'',body).then(function(t){
-    clearInterval(stampTimer); var run=++stampRun, img=$('stamp-qr');
+    clearInterval(stampTimer); var run=++stampRun, img=$('stamp-qr'), acted=false;
+    var used=function(){ if(acted) return; acted=true; if(onUsed) onUsed(); };
     img.hidden=true; img.src=t.qrUrl;
     $('stamp-title').textContent=title; $('stamp-status').textContent='Waiting for the customer to scan…';
+    $('stamp-done').textContent=waitLabel;
+    stampLate=function(){ stampCall(c,'/'+t.token).then(function(s){ if(s.status==='used') used(); },function(){}); };
     if(!$('stampdlg').open) $('stampdlg').showModal();
     stampTimer=setInterval(function(){
       stampCall(c,'/'+t.token).then(function(s){
         if(run!==stampRun||s.status==='pending') return;
-        clearInterval(stampTimer); img.hidden=true;
+        clearInterval(stampTimer); img.hidden=true; stampLate=null;
         $('stamp-status').textContent=s.status==='used'?doneText:'This code has expired.';
-        if(s.status==='used'&&autoClose) setTimeout(function(){ if(run===stampRun) closeStamp(); },2500);
+        $('stamp-done').textContent='Done';
+        if(s.status==='used'){ used(); if(autoClose) setTimeout(function(){ if(run===stampRun) closeStamp(); },2500); }
       },function(){});
     },2000);
   });
 }
 $('stamp-qr').addEventListener('load',function(){ $('stamp-qr').hidden=false; });
 $('stamp-done').addEventListener('click',closeStamp);
-$('stampdlg').addEventListener('close',function(){ clearInterval(stampTimer); stampTimer=null; stampRun++; });
+$('stampdlg').addEventListener('close',function(){ clearInterval(stampTimer); stampTimer=null; stampRun++; var late=stampLate; stampLate=null; if(late) late(); });
 $('reward-open').addEventListener('click',function(){
+  /* a reward pays for one drink: once the customer scans, that drink is sent as a free order */
+  var drinks=cartLines().reduce(function(s,l){return s+l.qty;},0);
+  if(drinks!==1){ flash(drinks?'A reward covers one drink. Put only the free drink in this order and take the rest as a separate order.':'Add the free drink to the order first, then tap Reward.',true); return; }
   $('flash').hidden=true;
-  showStamp({kind:'redeem'},'Customer scans to use their reward','Reward used ✓ Ring the free drink as a Free order.',false)
+  showStamp({kind:'redeem'},'Customer scans to use their reward','Reward used ✓ Free order sent.',true,'Cancel',function(){ discountPct=100; rewardOrder=true; renderSummary(); $('place').click(); })
     .catch(function(){ flash('The reward code could not be loaded. Check the internet and try again.',true); });
 });
 /* the card's rule and look live in the stamp service; this panel reads and changes them */
@@ -740,7 +751,7 @@ function renderStamp(){
   var c=stampCfg();
   $('stamp-set').hidden=!c; if(c) loadStampSettings(c); else { stampLoaded=''; $('stamp-rule').hidden=true; }
   $('reward-open').hidden=!c; $('stamp-form').hidden=!!c; $('stamp-off').hidden=!c;
-  $('stamp-hint').textContent=c?'Stamps are on for shop "'+c.shop+'". After each paid order the till shows a code for the customer to scan: one stamp per drink. Use the Reward button on the Cashier screen when a customer uses a full card.'
+  $('stamp-hint').textContent=c?'Stamps are on for shop "'+c.shop+'". After each paid order the till shows a code for the customer to scan: one stamp per drink. When a customer uses a full card, add their free drink and tap Reward: once they scan, the order is sent as free.'
     :'Give customers a stamp card on their phone. Enter the shop id and shop key from the stamp service. '+(cloud.on?'Every device signed in to sync gets the setting.':'The key is kept on this device only; with sync on, every device gets it.');
   $('stamp-off').textContent=cloud.on?'Turn off stamps on all devices':'Turn off stamps on this device';
   if(!c){ if(!$('stamp-url').value) $('stamp-url').value=STAMP_URL; if(!$('stamp-shop').value) $('stamp-shop').value='apron'; }
