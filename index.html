@@ -433,6 +433,16 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
         <input type="password" id="stamp-key" autocomplete="off" placeholder="Shop key" aria-label="Shop key">
         <button class="btn primary" type="submit" id="stamp-go">Turn on stamps</button>
       </form>
+      <form id="stamp-set" class="acts" hidden>
+        <label class="label" for="stamp-target">Stamps for a reward</label>
+        <input type="number" id="stamp-target" min="1" max="20" inputmode="numeric" style="max-width:90px" required>
+        <label class="label" for="stamp-reward">Reward</label>
+        <input id="stamp-reward" autocomplete="off" maxlength="60" placeholder="Free coffee" required>
+        <label class="label" for="stamp-color">Card colour</label>
+        <input type="color" id="stamp-color">
+        <button class="btn primary" type="submit" id="stamp-save">Save card settings</button>
+      </form>
+      <p class="hint" id="stamp-rule" hidden></p>
       <div class="acts"><button class="btn" type="button" id="stamp-off" hidden>Turn off stamps on this device</button></div>
       <p class="label" id="stamp-msg"></p>
     </div>
@@ -492,7 +502,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
 </dialog>
 
 <script src="xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=35"></script>
-<script src="app.js?v=35"></script>
+<script src="firebase-config.js?v=36"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

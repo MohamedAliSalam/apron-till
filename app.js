@@ -712,8 +712,33 @@ $('reward-open').addEventListener('click',function(){
   showStamp({kind:'redeem'},'Customer scans to use their reward','Reward used ✓ Ring the free drink as a Free order.',false)
     .catch(function(){ flash('The reward code could not be loaded. Check the internet and try again.',true); });
 });
+/* the card's rule and look live in the stamp service; this panel reads and changes them */
+var stampLoaded='';
+function stampRule(){
+  var n=Number($('stamp-target').value)||0, r=$('stamp-rule');
+  r.hidden=!n; r.textContent=n===1?'Every paid drink earns: '+$('stamp-reward').value+'.':'Every '+n+' paid drinks earn: '+$('stamp-reward').value+'.';
+}
+function stampSettings(c,body){
+  return fetch(c.url+'/api/shops/'+encodeURIComponent(c.shop)+'/settings',{method:body?'PATCH':'GET',headers:{'authorization':'Bearer '+c.key,'content-type':'application/json'},body:body?JSON.stringify(body):undefined})
+    .then(function(r){ return r.json().then(function(j){ if(!r.ok||!j.shop) throw new Error(j.error||'refused'); return j.shop; }); });
+}
+function fillStamp(sh){ $('stamp-target').value=sh.target; $('stamp-reward').value=sh.reward; $('stamp-color').value=str(sh.color).toLowerCase(); stampRule(); }
+function loadStampSettings(c){
+  var tag=c.url+'|'+c.shop; if(stampLoaded===tag) return; stampLoaded=tag;
+  stampSettings(c).then(fillStamp,function(){ stampLoaded=''; });
+}
+$('stamp-target').addEventListener('input',stampRule); $('stamp-reward').addEventListener('input',stampRule);
+$('stamp-set').addEventListener('submit',function(e){
+  e.preventDefault();
+  var c=stampCfg(), msg=$('stamp-msg'); if(!c) return;
+  msg.textContent='Saving…';
+  stampSettings(c,{punchTarget:Number($('stamp-target').value),rewardText:$('stamp-reward').value.trim(),color:$('stamp-color').value})
+    .then(function(sh){ fillStamp(sh); msg.textContent='Saved. Cards in customers\' wallets update on their next stamp, the most recent ones straight away.'; },
+          function(err){ msg.textContent='Not saved: '+(err.message==='Failed to fetch'?'check the internet.':err.message); });
+});
 function renderStamp(){
   var c=stampCfg();
+  $('stamp-set').hidden=!c; if(c) loadStampSettings(c); else { stampLoaded=''; $('stamp-rule').hidden=true; }
   $('reward-open').hidden=!c; $('stamp-form').hidden=!!c; $('stamp-off').hidden=!c;
   $('stamp-hint').textContent=c?'Stamps are on for shop "'+c.shop+'". After each paid order the till shows a code for the customer to scan: one stamp per drink. Use the Reward button on the Cashier screen when a customer uses a full card.'
     :'Give customers a stamp card on their phone. Enter the shop id and shop key from the stamp service. '+(cloud.on?'Every device signed in to sync gets the setting.':'The key is kept on this device only; with sync on, every device gets it.');
