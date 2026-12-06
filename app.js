@@ -635,10 +635,18 @@ function goOnline(){
     if(snap.exists){ cfg=cleanMenu(snap.data()); writeJSON(K_CFG,cfg); if(!dirty) loadEditor(); renderAll(); }
     else if(!snap.metadata.fromCache){ menuRef.set(cfg).catch(syncErr); }
   },syncErr));
+  /* the stamp card setting travels with the shop login, so it is entered once and every device gets it */
+  cloud.unsub.push(stampRef().onSnapshot(function(snap){
+    var d=snap.exists?snap.data():null;
+    if(d&&d.off) localStorage.removeItem(K_STAMP);
+    else if(d&&d.url&&d.shop&&d.key) writeJSON(K_STAMP,{url:d.url,shop:d.shop,key:d.key});
+    else if(!d&&!snap.metadata.fromCache&&stampCfg()) stampRef().set(stampCfg()).catch(function(){});
+    renderStamp();
+  },function(){}));
 }
 function goLocal(){
   clearInterval(beat); devices=[]; seenSelf=false;
-  cloud.unsub.forEach(function(u){ try{u();}catch(e){} }); cloud.unsub=[]; cloud.on=false; cloud.pending=false; pastOrders=null; loadAll(); renderAll(); renderDevices();
+  cloud.unsub.forEach(function(u){ try{u();}catch(e){} }); cloud.unsub=[]; cloud.on=false; cloud.pending=false; pastOrders=null; loadAll(); renderAll(); renderDevices(); renderStamp();
 }
 function loadScript(src){ return new Promise(function(ok,no){ var s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
 async function startCloud(){
@@ -670,6 +678,7 @@ window.addEventListener('online',renderSync); window.addEventListener('offline',
    After a paid order the till asks the stamp service for a one-time code and shows it as a QR.
    The shop key is kept on this device only, never in the app's files. */
 var K_STAMP='apron.till.stamps', STAMP_URL='https://punch-card.arise-lb.workers.dev', stampTimer=null, stampRun=0;
+function stampRef(){ return shop().collection('config').doc('stamps'); }
 function stampCfg(){ var c=readJSON(K_STAMP); return c&&c.url&&c.shop&&c.key?c:null; }
 function stampFetch(c,path,body){
   return fetch(c.url+'/api/shops/'+encodeURIComponent(c.shop)+'/tokens'+path,{method:body?'POST':'GET',headers:{'authorization':'Bearer '+c.key,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
@@ -707,7 +716,8 @@ function renderStamp(){
   var c=stampCfg();
   $('reward-open').hidden=!c; $('stamp-form').hidden=!!c; $('stamp-off').hidden=!c;
   $('stamp-hint').textContent=c?'Stamps are on for shop "'+c.shop+'". After each paid order the till shows a code for the customer to scan: one stamp per drink. Use the Reward button on the Cashier screen when a customer uses a full card.'
-    :'Give customers a stamp card on their phone. Enter the shop id and shop key from the stamp service. The key is kept on this device only.';
+    :'Give customers a stamp card on their phone. Enter the shop id and shop key from the stamp service. '+(cloud.on?'Every device signed in to sync gets the setting.':'The key is kept on this device only; with sync on, every device gets it.');
+  $('stamp-off').textContent=cloud.on?'Turn off stamps on all devices':'Turn off stamps on this device';
   if(!c){ if(!$('stamp-url').value) $('stamp-url').value=STAMP_URL; if(!$('stamp-shop').value) $('stamp-shop').value='apron'; }
 }
 $('stamp-form').addEventListener('submit',function(e){
@@ -719,10 +729,11 @@ $('stamp-form').addEventListener('submit',function(e){
   stampFetch(c,'/AAAAAAAAAAAA').then(function(r){
     if(r.status!==404){ msg.textContent=r.status===401?'Wrong shop id or shop key.':'The stamp service answered with an error. Check the address.'; return; }
     if(!writeJSON(K_STAMP,c)){ msg.textContent='This device could not save the setting.'; return; }
+    if(cloud.on) stampRef().set(c).catch(function(){ msg.textContent='Stamps are on for this device, but the setting could not be shared with the others.'; });
     $('stamp-key').value=''; msg.textContent=''; renderStamp();
   },function(){ msg.textContent='Could not reach the stamp service. Check the address and the internet.'; });
 });
-$('stamp-off').addEventListener('click',function(){ localStorage.removeItem(K_STAMP); $('stamp-msg').textContent=''; renderStamp(); });
+$('stamp-off').addEventListener('click',function(){ localStorage.removeItem(K_STAMP); if(cloud.on) stampRef().set({off:true}).catch(function(){}); $('stamp-msg').textContent=''; renderStamp(); });
 
 /* ---------- boot ---------- */
 function renderAll(){ renderMenu(); renderSummary(); renderWall(); renderToday(); }
