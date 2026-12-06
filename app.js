@@ -281,7 +281,12 @@ $('place').addEventListener('click',function(){
     name:$('c-name').value.trim(),phone:$('c-phone').value.trim(),phoneKey:phoneKey($('c-phone').value),note:$('c-note').value.trim()};
   if(!addOrder(order)){ $('paydlg').close(); flash('The order was not saved.',true); return; }
   $('paydlg').close(); clearOrder(); renderAll();
-  flash(total===0?'Free order #'+n+' sent to the Orders screen.':'Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.');
+  var sent=total===0?'Free order #'+n+' sent to the Orders screen.':'Order #'+n+' sent to the Orders screen. '+money(total)+' by MyMonty.';
+  flash(sent);
+  /* a paid order earns one stamp per drink; a free order earns none */
+  var drinks=lines.reduce(function(s,l){return s+l.qty;},0);
+  if(total>0&&stampCfg()) showStamp({punches:Math.min(20,drinks),orderRef:order.id},'Customer scans for '+drinks+(drinks===1?' stamp':' stamps'),'Stamps added ✓',true)
+    .catch(function(){ flash(sent+' The stamp code could not be loaded, so no stamps were offered.',true); });
 });
 var payQr=$('pay-qr');
 payQr.addEventListener('load',function(){ payQr.hidden=false; });
@@ -661,9 +666,67 @@ $('sync-off').addEventListener('click',function(){
 });
 window.addEventListener('online',renderSync); window.addEventListener('offline',renderSync);
 
+/* ---------- stamp cards (optional) ----------
+   After a paid order the till asks the stamp service for a one-time code and shows it as a QR.
+   The shop key is kept on this device only, never in the app's files. */
+var K_STAMP='apron.till.stamps', STAMP_URL='https://punch-card.arise-lb.workers.dev', stampTimer=null, stampRun=0;
+function stampCfg(){ var c=readJSON(K_STAMP); return c&&c.url&&c.shop&&c.key?c:null; }
+function stampFetch(c,path,body){
+  return fetch(c.url+'/api/shops/'+encodeURIComponent(c.shop)+'/tokens'+path,{method:body?'POST':'GET',headers:{'authorization':'Bearer '+c.key,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+}
+function stampCall(c,path,body){
+  return stampFetch(c,path,body).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||'refused'); return j; }); });
+}
+function closeStamp(){ clearInterval(stampTimer); stampTimer=null; stampRun++; if($('stampdlg').open) $('stampdlg').close(); }
+function showStamp(body,title,doneText,autoClose){
+  var c=stampCfg(); if(!c) return Promise.reject(new Error('off'));
+  return stampCall(c,'',body).then(function(t){
+    clearInterval(stampTimer); var run=++stampRun, img=$('stamp-qr');
+    img.hidden=true; img.src=t.qrUrl;
+    $('stamp-title').textContent=title; $('stamp-status').textContent='Waiting for the customer to scan…';
+    if(!$('stampdlg').open) $('stampdlg').showModal();
+    stampTimer=setInterval(function(){
+      stampCall(c,'/'+t.token).then(function(s){
+        if(run!==stampRun||s.status==='pending') return;
+        clearInterval(stampTimer); img.hidden=true;
+        $('stamp-status').textContent=s.status==='used'?doneText:'This code has expired.';
+        if(s.status==='used'&&autoClose) setTimeout(function(){ if(run===stampRun) closeStamp(); },2500);
+      },function(){});
+    },2000);
+  });
+}
+$('stamp-qr').addEventListener('load',function(){ $('stamp-qr').hidden=false; });
+$('stamp-done').addEventListener('click',closeStamp);
+$('stampdlg').addEventListener('close',function(){ clearInterval(stampTimer); stampTimer=null; stampRun++; });
+$('reward-open').addEventListener('click',function(){
+  $('flash').hidden=true;
+  showStamp({kind:'redeem'},'Customer scans to use their reward','Reward used ✓ Ring the free drink as a Free order.',false)
+    .catch(function(){ flash('The reward code could not be loaded. Check the internet and try again.',true); });
+});
+function renderStamp(){
+  var c=stampCfg();
+  $('reward-open').hidden=!c; $('stamp-form').hidden=!!c; $('stamp-off').hidden=!c;
+  $('stamp-hint').textContent=c?'Stamps are on for shop "'+c.shop+'". After each paid order the till shows a code for the customer to scan: one stamp per drink. Use the Reward button on the Cashier screen when a customer uses a full card.'
+    :'Give customers a stamp card on their phone. Enter the shop id and shop key from the stamp service. The key is kept on this device only.';
+  if(!c){ if(!$('stamp-url').value) $('stamp-url').value=STAMP_URL; if(!$('stamp-shop').value) $('stamp-shop').value='apron'; }
+}
+$('stamp-form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var c={url:$('stamp-url').value.trim().replace(/\/+$/,''),shop:$('stamp-shop').value.trim().toLowerCase(),key:$('stamp-key').value.trim()}, msg=$('stamp-msg');
+  if(!c.url||!c.shop||!c.key){ msg.textContent='Fill in all three boxes.'; return; }
+  msg.textContent='Checking…';
+  /* asking about a code that does not exist tells a right key (not found) from a wrong one (refused) */
+  stampFetch(c,'/AAAAAAAAAAAA').then(function(r){
+    if(r.status!==404){ msg.textContent=r.status===401?'Wrong shop id or shop key.':'The stamp service answered with an error. Check the address.'; return; }
+    if(!writeJSON(K_STAMP,c)){ msg.textContent='This device could not save the setting.'; return; }
+    $('stamp-key').value=''; msg.textContent=''; renderStamp();
+  },function(){ msg.textContent='Could not reach the stamp service. Check the address and the internet.'; });
+});
+$('stamp-off').addEventListener('click',function(){ localStorage.removeItem(K_STAMP); $('stamp-msg').textContent=''; renderStamp(); });
+
 /* ---------- boot ---------- */
 function renderAll(){ renderMenu(); renderSummary(); renderWall(); renderToday(); }
-loadEditor(); renderAll(); renderSync(); renderDevices(); startCloud();
+loadEditor(); renderAll(); renderSync(); renderDevices(); renderStamp(); startCloud();
 /* a second window on the same device (for example the Orders screen) stays in step */
 window.addEventListener('storage',function(e){ if(e.key!==K_ORD&&e.key!==K_CFG) return; loadAll(); if(!dirty) loadEditor(); renderAll(); });
 if(!writeJSON('apron.till.probe',1)) warn('This browser is blocking storage, so orders cannot be saved. Leave private browsing mode and reload.');
