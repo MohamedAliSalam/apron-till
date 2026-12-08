@@ -41,10 +41,10 @@ function localOrders(){ var o=readJSON(K_ORD); return (Array.isArray(o)?o:[]).fi
 var DEFAULT_MENU={items:[
   {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:3,iced:3},{id:'cortado',name:'Cortado',hot:4,milk:true},
   {id:'flat-white',name:'Flat White',hot:4,milk:true},{id:'cappuccino',name:'Cappuccino',hot:4,milk:true},{id:'latte',name:'Latte',hot:5,iced:5,milk:true},
-  {id:'spanish-latte',name:'Spanish Latte',hot:5,iced:5,milk:true},{id:'mocha',name:'Mocha',hot:5,iced:5,milk:true},{id:'white-mocha',name:'White Mocha',hot:5,iced:5,milk:true},
+  {id:'spanish-latte',name:'Spanish Latte',hot:6,iced:6,milk:true},{id:'mocha',name:'Mocha',hot:6,iced:6,milk:true},{id:'white-mocha',name:'White Mocha',hot:6,iced:6,milk:true},
   {id:'caramel-macchiato',name:'Caramel Macchiato',hot:6,iced:6,milk:true},{id:'hot-chocolate',name:'Hot Chocolate',hot:5,milk:true},
   {id:'matcha',name:'Matcha',hot:6,iced:6,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1},{name:'Brown Sugar',add:1}]},
-  {id:'syrup',name:'Syrup',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Sugar-free Vanilla','Sugar-free Caramel']},
+  {id:'syrup',name:'Syrup',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Coconut','Sugar-free Vanilla','Sugar-free Caramel']},
   {id:'milk',name:'Milk',price:0,cat:'Extras',milkOnly:true,options:[{name:'Oat',add:1},{name:'Lactose free',add:0},{name:'Skimmed',add:0},{name:'Almond',add:1}]},
   {id:'extra-shot',name:'Extra Shot',price:1,cat:'Extras'}],rate:89000};
 function loadAll(){ if(cloud.on) return; cfg=cleanMenu(readJSON(K_CFG)||DEFAULT_MENU); orders=localOrders(); }
