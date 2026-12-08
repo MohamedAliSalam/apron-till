@@ -200,8 +200,8 @@ a.btn{text-decoration:none;display:inline-block}
 .totalbox b{font-family:var(--display);font-size:2.2rem;line-height:1}
 .paybtn{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px}
 .paybtn b{font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
-dialog#paydlg,dialog#stampdlg{border:0;border-radius:18px;padding:22px 26px;background:var(--surface);color:var(--fg);max-width:min(92vw,560px);max-height:96dvh}
-dialog#paydlg::backdrop,dialog#stampdlg::backdrop{background:rgba(8,12,18,.72)}
+dialog#paydlg{border:0;border-radius:18px;padding:22px 26px;background:var(--surface);color:var(--fg);max-width:min(92vw,560px);max-height:96dvh}
+dialog#paydlg::backdrop{background:rgba(8,12,18,.72)}
 .paybox{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .payamt{font-family:var(--display);font-size:3.4rem;line-height:1;font-variant-numeric:tabular-nums}
 .qr.bigqr{width:min(52dvh,420px);height:auto;padding:12px;margin:0}
@@ -342,7 +342,7 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
         <ul class="cart" id="cart"><li class="none">Nothing added yet.</li></ul>
       </div>
       <div class="sumrow">
-        <button class="btn" type="button" id="disc" aria-pressed="false" disabled>Free</button><button class="btn" type="button" id="reward-open" hidden>Reward</button><span id="disc-amt"></span>
+        <button class="btn" type="button" id="disc" aria-pressed="false" disabled>Free</button><span id="disc-amt"></span>
         <div class="totalbox"><span class="label">Total</span><b id="total">$0</b></div>
       </div>
       <p class="hint ll" id="total-ll"></p>
@@ -425,28 +425,6 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
       <p class="label" id="sync-msg"></p>
     </div>
     <div class="panel span2">
-      <h2>Stamp cards</h2>
-      <p class="hint" id="stamp-hint"></p>
-      <form id="stamp-form" class="acts" hidden>
-        <input type="url" id="stamp-url" autocomplete="off" placeholder="Stamp service address" aria-label="Stamp service address">
-        <input id="stamp-shop" autocomplete="off" autocapitalize="off" placeholder="Shop id" aria-label="Shop id">
-        <input type="password" id="stamp-key" autocomplete="off" placeholder="Shop key" aria-label="Shop key">
-        <button class="btn primary" type="submit" id="stamp-go">Turn on stamps</button>
-      </form>
-      <form id="stamp-set" class="acts" hidden>
-        <label class="label" for="stamp-target">Stamps for a reward</label>
-        <input type="number" id="stamp-target" min="1" max="20" inputmode="numeric" style="max-width:90px" required>
-        <label class="label" for="stamp-reward">Reward</label>
-        <input id="stamp-reward" autocomplete="off" maxlength="60" placeholder="Free coffee" required>
-        <label class="label" for="stamp-color">Card colour</label>
-        <input type="color" id="stamp-color">
-        <button class="btn primary" type="submit" id="stamp-save">Save card settings</button>
-      </form>
-      <p class="hint" id="stamp-rule" hidden></p>
-      <div class="acts"><button class="btn" type="button" id="stamp-off" hidden>Turn off stamps on this device</button></div>
-      <p class="label" id="stamp-msg"></p>
-    </div>
-    <div class="panel span2">
       <h2>Android app</h2>
       <p class="hint">Install Apron Till as an app on an Android tablet or phone. Download the file, tap it, and allow the install when Android asks.</p>
       <div class="acts"><a class="btn primary" href="ApronTill.apk" download>Download the Android app</a></div>
@@ -491,18 +469,8 @@ main[data-v="cashier"],main[data-v="orders"]{padding-block:10px}
   </div>
 </dialog>
 
-<!-- stamp card: a one-time QR the customer scans after paying, or to use a reward -->
-<dialog id="stampdlg" aria-labelledby="stamp-title">
-  <div class="paybox">
-    <span class="label" id="stamp-title"></span>
-    <img id="stamp-qr" class="qr bigqr" alt="Stamp card QR code" hidden>
-    <p class="hint" id="stamp-status" aria-live="polite"></p>
-    <div class="payacts"><button class="big" type="button" id="stamp-done">Done</button></div>
-  </div>
-</dialog>
-
 <script src="xlsx.full.min.js"></script>
-<script src="firebase-config.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="firebase-config.js?v=38"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
