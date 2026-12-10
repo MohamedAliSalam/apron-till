@@ -103,6 +103,8 @@ function variantOf(it,name){ return name?(it.variants||[]).filter(function(v){re
 function kindName(it,variant){ return variant?variant.name+' '+(it.pick?it.name.replace(/^flavou?red\s+/i,''):it.name):it.name; }
 function drinkName(it,temp,variant){ return (temps(it).length>1?(temp==='iced'?'Iced ':'Hot '):'')+kindName(it,variant); }
 function extraName(e,opt){ return e.name+(opt?': '+opt:''); }
+/* the same add-on taken twice shows once, as "Extra Shot ×2" */
+function mergeExtras(list){ var out=[]; list.forEach(function(e){ var m=out.filter(function(o){return o.base===e.name;})[0]; if(m){ m.n++; m.price=Math.round((m.price+e.price)*100)/100; m.name=m.base+' ×'+m.n; } else out.push({base:e.name,name:e.name,price:e.price,n:1}); }); return out.map(function(o){return {name:o.name,price:o.price};}); }
 /* what a chosen option adds on top of the add-on's own price, such as +1 for oat milk */
 /* price in cents of one drink: its base, its add-ons, then any percentage add-on such as "Make it yourself -15%" */
 function priceOf(baseC,picks){
@@ -117,7 +119,7 @@ function cartLines(){
     var v=variantOf(it,c.variant); if(c.variant&&!v) return null;
     var picks=(c.extras||[]).map(function(e){ var x=item(e.id); return isExtra(x)?{x:x,opt:e.opt}:null; }).filter(Boolean);
     var base=cents(it[c.temp])+(v?cents(v.add):0), p=priceOf(base,picks), unit=p.unit;
-    var ex=picks.map(function(e){ return {name:extraName(e.x,e.opt),price:e.x.pct?Math.round(p.fixed*e.x.pct/100)/100:(cents(e.x.price)+cents(optAdd(e.x,e.opt)))/100}; });
+    var ex=mergeExtras(picks.map(function(e){ return {name:extraName(e.x,e.opt),price:e.x.pct?Math.round(p.fixed*e.x.pct/100)/100:(cents(e.x.price)+cents(optAdd(e.x,e.opt)))/100}; }));
     return {key:c.key,id:it.id,temp:c.temp,variant:c.variant||'',name:drinkName(it,c.temp,v),drink:kindName(it,v),base:base/100,extras:ex,price:unit/100,qty:c.qty};
   }).filter(Boolean);
 }
@@ -131,8 +133,8 @@ function bump(key,by,line){
   else { c.qty+=by; if(c.qty<=0) cart=cart.filter(function(x){return x!==c;}); }
   renderMenu(); renderSummary();
 }
-/* the extras ticked for the drink being built: [{id, opt}] */
-function pickedExtras(){ var d=sel?item(sel):null; return cfg.items.filter(function(x){return isExtra(x)&&selExtras[x.id]&&(!x.milkOnly||(d&&d.milk));}).map(function(x){ return {id:x.id,opt:selExtras[x.id]===true?'':selExtras[x.id],item:x}; }); }
+/* the extras ticked for the drink being built: [{id, opt}]; one tapped several times is listed that many times */
+function pickedExtras(){ var d=sel?item(sel):null; return cfg.items.filter(function(x){return isExtra(x)&&selExtras[x.id]&&(!x.milkOnly||(d&&d.milk));}).reduce(function(a,x){ var v=selExtras[x.id], n=typeof v==='number'?v:1; while(n-->0) a.push({id:x.id,opt:typeof v==='string'?v:'',item:x}); return a; },[]); }
 function tap(fn){ return function(){ fn(); warned=false; renderMenu(); renderSummary(); }; }
 function renderMenu(){
   var chosen=sel?item(sel):null; if(!chosen||isExtra(chosen)){ sel=null; selTemp=null; selVar=null; openExtra=null; chosen=null; }
@@ -178,13 +180,15 @@ function renderMenu(){
   exs.forEach(function(it){
     var on=selExtras[it.id], b=el('button','choice tile'); b.type='button'; b.disabled=!chosen; b.setAttribute('aria-pressed',String(!!on));
     if(it.options.length) b.setAttribute('aria-expanded',String(openExtra===it.id));
-    var picked1=it.options.length&&on&&on!==true?on:'', costC=cents(it.price)+(picked1?cents(optAdd(it,picked1)):0), cost=it.pct?'−'+Math.abs(it.pct)+'%':costC?'+'+money(costC):'';
+    var count=typeof on==='number'?on:0, picked1=it.options.length&&typeof on==='string'?on:'', costC=(cents(it.price)+(picked1?cents(optAdd(it,picked1)):0))*(count||1), cost=it.pct?'−'+Math.abs(it.pct)+'%':costC?'+'+money(costC):'';
     b.appendChild(el('b',null,it.name+(it.options.length?' ▾':'')));
-    b.appendChild(el('span',null,picked1?picked1+(cost?'  ·  '+cost:''):cost||(it.options.length?'Normal':'Free')));
+    b.appendChild(el('span',null,picked1?picked1+(cost?'  ·  '+cost:''):(count>1?'×'+count+'  ·  ':'')+(cost||(it.options.length?'Normal':'Free'))));
+    if(count){ var r=el('span','badge reset','✕'); r.setAttribute('role','button'); r.setAttribute('aria-label','Remove '+it.name); r.addEventListener('click',function(ev){ ev.stopPropagation(); delete selExtras[it.id]; warned=false; renderMenu(); renderSummary(); }); b.appendChild(r); }
     b.addEventListener('click',tap(function(){
       if(!sel) return;
       if(it.options.length) openExtra=openExtra===it.id?null:it.id;      /* open its list of choices */
-      else selExtras[it.id]=!selExtras[it.id];
+      else if(it.pct){ if(selExtras[it.id]) delete selExtras[it.id]; else selExtras[it.id]=true; }
+      else selExtras[it.id]=(Number(selExtras[it.id])||0)+1;      /* each tap adds one more; the ✕ on the button resets it */
     }));
     xbox.appendChild(b);
   });
@@ -201,7 +205,7 @@ function renderMenu(){
   var picked=chosen?pickedExtras():[], v=chosen?variantOf(chosen,selVar):null;
   var ready=!!chosen&&!!selTemp;
   var selTotal=ready?priceOf(cents(chosen[selTemp])+(v?cents(v.add):0),picked.map(function(e){return {x:e.item,opt:e.opt};})).unit:0;
-  $('sel-name').textContent=!chosen?'Nothing selected':(selTemp?drinkName(chosen,selTemp,v):(v?v.name+' ':'')+chosen.name)+(picked.length?' + '+picked.map(function(e){return extraName(e.item,e.opt);}).join(' + '):'');
+  $('sel-name').textContent=!chosen?'Nothing selected':(selTemp?drinkName(chosen,selTemp,v):(v?v.name+' ':'')+chosen.name)+(picked.length?' + '+mergeExtras(picked.map(function(e){return {name:extraName(e.item,e.opt),price:0};})).map(function(e){return e.name;}).join(' + '):'');
   $('sel-price').textContent=!chosen?'':!selTemp?'Choose hot or iced':money(selTotal);
   $('add-sel').disabled=!ready;
   /* if the open drink is taller than its panel (a long list of choices), switch to the tight layout */
