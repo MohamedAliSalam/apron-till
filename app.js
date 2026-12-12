@@ -40,15 +40,15 @@ var cloud={ready:false,on:false,user:null,db:null,unsub:[],pending:false}, pastO
 function localOrders(){ var o=readJSON(K_ORD); return (Array.isArray(o)?o:[]).filter(function(x){return x&&x.id;}); }
 /* shown on a device that has no saved menu yet and is not signed in to sync */
 var DEFAULT_MENU={items:[
-  {id:'espresso',name:'Espresso',hot:2},{id:'americano',name:'Americano',hot:3,iced:3.5},{id:'cortado',name:'Cortado',hot:3.5,milk:true},
-  {id:'flat-white',name:'Flat White',hot:3.5,milk:true},{id:'cappuccino',name:'Cappuccino',hot:3.5,milk:true},{id:'latte',name:'Latte',hot:4,iced:4.5,milk:true},
-  {id:'flavored-latte',name:'Flavored Latte',hot:5,iced:5.5,milk:true,pick:true,variants:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Sugar-free Vanilla','Sugar-free Caramel']},
-  {id:'spanish-latte',name:'Spanish Latte',hot:5,iced:5.5,milk:true},{id:'mocha',name:'Mocha',hot:5,iced:5.5,milk:true},{id:'white-mocha',name:'White Mocha',hot:5,iced:5.5,milk:true},
-  {id:'caramel-macchiato',name:'Caramel Macchiato',hot:5.5,iced:6,milk:true},{id:'hot-chocolate',name:'Hot Chocolate',hot:4,milk:true},
-  {id:'matcha',name:'Matcha',hot:6,iced:6,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1},{name:'Brown Sugar',add:1}]},
-  {id:'syrup',name:'Syrup',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Pumpkin Spice','Tiramisu','Cinnamon','Toffeenut','Sugar-free Vanilla','Sugar-free Caramel']},
+  {id:'espresso',name:'Espresso',hot:2,pick:true,variants:[{name:'Single',add:0},{name:'Double',add:1}]},{id:'american',name:'American',hot:3.5},{id:'americano',name:'Americano',hot:3.5,iced:4},
+  {id:'cortado',name:'Cortado',hot:4.5,milk:true},{id:'flat-white',name:'Flat White',hot:4.5,milk:true},{id:'cappuccino',name:'Cappuccino',hot:5,milk:true},{id:'latte',name:'Latte',hot:5,iced:5.5,milk:true},
+  {id:'flavored-latte',name:'Flavored Latte',hot:5.5,iced:6,milk:true,pick:true,variants:['Vanilla','Caramel','Hazelnut','Cinnamon','Tiramisu','Toffee Nut','Pumpkin Spice','Brown Sugar','Sugar-free Vanilla','Sugar-free Caramel']},
+  {id:'spanish-latte',name:'Spanish Latte',hot:5.5,iced:6,milk:true},{id:'mocha',name:'Mocha',hot:5.5,iced:6,milk:true},{id:'white-mocha',name:'White Mocha',hot:5.5,iced:6,milk:true},
+  {id:'caramel-macchiato',name:'Caramel Macchiato',hot:6,iced:6.5,milk:true},{id:'hot-chocolate',name:'Hot Chocolate',hot:5,milk:true},{id:'tea',name:'Tea',hot:3},
+  {id:'matcha',name:'Matcha',hot:6,iced:6.5,milk:true,variants:[{name:'Dirty',add:1},{name:'Strawberry',add:1},{name:'Mango',add:1},{name:'Brown Sugar',add:1}]},
+  {id:'syrup',name:'Flavor',price:1,cat:'Extras',options:['Vanilla','Caramel','Hazelnut','Cinnamon','Tiramisu','Toffee Nut','Pumpkin Spice','Brown Sugar','Sugar-free Vanilla','Sugar-free Caramel']},
   {id:'milk',name:'Milk',price:0,cat:'Extras',milkOnly:true,options:[{name:'Oat',add:1},{name:'Lactose free',add:0},{name:'Skimmed',add:0},{name:'Almond',add:1},{name:'Coconut',add:1}]},
-  {id:'extra-shot',name:'Extra Shot',price:1,cat:'Extras'}],rate:89000};
+  {id:'extra-shot',name:'Extra Shot',price:1,cat:'Extras'},{id:'decaf',name:'Decaf',price:1,cat:'Extras'}],rate:89000};
 function loadAll(){ if(cloud.on) return; cfg=cleanMenu(readJSON(K_CFG)||DEFAULT_MENU); orders=localOrders(); }
 function saveOrders(){ var ok=writeJSON(K_ORD,orders); if(!ok) warn('This device could not save the order. Its storage may be full or blocked. Export your orders, then free up space.'); return ok; }
 function warn(msg){ var s=$('status'); s.textContent=msg; s.hidden=!msg; }
